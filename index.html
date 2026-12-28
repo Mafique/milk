@@ -19,6 +19,9 @@ button,a.btn{font:inherit;font-size:17px;border:0;border-radius:4px;padding:14px
 #score{font-size:34px;color:var(--gold);font-variant-numeric:tabular-nums}
 a.btn{background:var(--blue);color:#fff}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}caption{color:var(--sub);font-size:13px;padding:4px}td{padding:5px;border-top:1px solid #4a4335;text-align:right}tr.me{color:var(--gold);font-weight:bold}
+input{font:inherit;font-size:17px;padding:12px;border-radius:4px;border:1px solid var(--sub);background:#fff;color:#221a06;width:100%;box-sizing:border-box;user-select:text;-webkit-user-select:text;margin-bottom:8px}
+#entry button{width:100%;background:var(--ink);color:#221a06;font-weight:bold}
+button:disabled{opacity:.5}
 .sec{background:transparent;color:var(--ink);border:1px solid var(--sub)!important}
 button:focus-visible,a:focus-visible{outline:3px solid #fff}
 </style>
@@ -31,8 +34,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff}
 <div id="score"></div><p id="msg"></p>
 <a class="btn" id="share" target="_blank" rel="noopener">Xに投稿して挑戦状を送る</a>
 <p id="hint" hidden></p>
+<div id="entry" hidden>
+<input id="name" maxlength="12" placeholder="名前（12文字まで・公開されます）" aria-label="ランキングに載せる名前" autocomplete="nickname">
+<button id="send">みんなの順位に登録</button>
+</div>
+<p id="sent" role="status"></p>
 <button class="sec" id="again">もう一度</button>
 </div>
+<table id="world" hidden><caption>みんなのベスト10</caption><tbody id="wrows"></tbody></table>
 <table id="rank" hidden><caption>この端末のベスト10</caption><tbody id="rows"></tbody></table>
 <p>ヨハネス・フェルメール《牛乳を注ぐ女》（1660年頃、アムステルダム国立美術館蔵）</p>
 </main>
@@ -166,7 +175,7 @@ function finish(){
  shot=null;shotText=text+(url?"\n"+url:"");$("share").textContent="Xに投稿して挑戦状を送る";
  $("hint").hidden=true;$("hint").textContent="共有の画面で「X」を選んでください";
  timer=setTimeout(makeShot,1000,s+"点",$("msg").textContent);
- showBest();$("pour").hidden=true;$("result").hidden=false;
+ offerEntry();showBest();$("pour").hidden=true;$("result").hidden=false;
 }
 let shot=null,shotText="",timer=0;
 // result picture: the painting as it looks now, with the score underneath
@@ -196,4 +205,39 @@ addEventListener("keyup",e=>{if(e.code==="Space"||e.code==="Enter")release()});
 addEventListener("blur",release);
 $("again").onclick=()=>{reset();$("pour").textContent="長押しで注ぐ"};
 reset();showBest();requestAnimationFrame(step);
+
+// shared ranking (Cloud Firestore REST API). Not reachable from the claude.ai preview, so it stays hidden there.
+const DB="https://firestore.googleapis.com/v1/projects/milk-7b01c/databases/(default)/documents",KEY="?key=AIzaSyDUYZK7HKuDDi7mx152Hd2ohmHCD2EBY_Y";
+const online=!/claude/.test(location.hostname);
+async function post(path,body){
+ const r=await fetch(DB+path+KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(!r.ok)throw new Error(r.status);return r.json();
+}
+const num=v=>v?+(v.doubleValue??v.integerValue??0):0;
+async function world(){
+ if(!online)return;
+ try{
+  const res=await post(":runQuery",{structuredQuery:{from:[{collectionId:"scores"}],orderBy:[{field:{fieldPath:"score"},direction:"DESCENDING"}],limit:10}});
+  const list=res.filter(x=>x.document).map(x=>x.document.fields);
+  $("wrows").replaceChildren(...list.map((f,i)=>{const tr=document.createElement("tr");
+   for(const t of [`${i+1}位`,f.name?.stringValue||"",num(f.score).toFixed(2)+"点"]){const td=document.createElement("td");td.textContent=t;tr.append(td)}return tr}));
+  $("world").hidden=!list.length;
+ }catch(e){$("world").hidden=true}
+}
+function offerEntry(){
+ $("entry").hidden=!online;$("sent").textContent="";$("send").disabled=false;
+ try{$("name").value=localStorage.getItem("milkName")||""}catch(e){}
+}
+$("send").onclick=async()=>{
+ const name=$("name").value.trim().slice(0,12);
+ if(!name){$("sent").textContent="名前を入れてください";return}
+ const play=mine;$("send").disabled=true;$("sent").textContent="登録しています…";
+ try{
+  await post("/scores",{fields:{name:{stringValue:name},score:{doubleValue:play.s},fill:{doubleValue:+play.f}}});
+  try{localStorage.setItem("milkName",name)}catch(e){}
+  if(play===mine){$("entry").hidden=true;$("sent").textContent="登録しました"}
+  world();
+ }catch(e){$("send").disabled=false;$("sent").textContent="登録できませんでした（"+e.message+"）"}
+};
+world();
 </script>
