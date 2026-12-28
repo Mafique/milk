@@ -27,7 +27,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff}
 </style>
 <main>
 <h1>ギリギリ牛乳</h1>
-<p>長押しで注ぎ、指を離したら終了。<br>ふちぴったりで100点。<br>盛り上がる表面張力は100点超え！離したあとも少し垂れます。<br>ときどき、水差しは気まぐれ。</p>
+<p>長押しで注ぎ、指を離したら終了。<br>ふちぴったりで100点。<br>100点超えは、ほんのわずかな表面張力の中だけ。離したあとも少し垂れます。<br>ときどき、水差しは気まぐれ。</p>
 <canvas id="c" width="960" height="1076" aria-label="牛乳を注ぐ女性と器"></canvas>
 <button id="pour">長押しで注ぐ</button>
 <div id="result" hidden aria-live="polite">
@@ -50,9 +50,9 @@ const GAME_URL="";
 const $=id=>document.getElementById(id),c=$("c"),g=c.getContext("2d");
 g.scale(.75,.75);
 let level,flow,state,air,held,t,wave,spill,last;
-const DELAY=.38,CAP=101.5;
+const DELAY=.38;let CAP=100.5,ph1=0,ph2=0,glow=0,grey=0,angry=0,scold="";
 let surge=0,gulp=0;
-function reset(){surge=0;gulp=0;clearTimeout(timer);shot=null;level=4+Math.random()*18;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
+function reset(){CAP=Math.round((100.2+Math.random()*.8)*100)/100;ph1=Math.random()*7;ph2=Math.random()*7;glow=0;grey=0;angry=0;surge=0;gulp=0;clearTimeout(timer);shot=null;level=4+Math.random()*18;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
  $("result").hidden=true;$("pour").hidden=false}
 function line(pts,col,w){g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.strokeStyle=col;g.lineWidth=w;g.lineCap=g.lineJoin="round";g.stroke()}
 function oval(x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fillStyle=fill;g.fill()}
@@ -67,13 +67,35 @@ function bowl(){
 function draw(){
  if(art.complete)g.drawImage(art,0,0,1280,1435);
  bowl();
- for(const d of air){const p=1-d.left/DELAY;oval(431+2*p,838+46*p*p,1.5+d.r*3.5,3+d.r*2,"#f3eedb")}
- sick=spill>0?Math.min(1,sick+.025):0;
- if(sick)pale();
+ for(const d of air){if(d.left>DELAY)continue;const p=1-d.left/DELAY;oval(431+2*p,838+46*p*p,1.5+d.r*3.5,3+d.r*2,"#f3eedb")}
  magnifier();
+ effects();
  if(gulp>0){g.save();g.globalAlpha=Math.min(1,gulp*2);g.font='bold 76px "Hiragino Mincho ProN","Yu Mincho",serif';g.textAlign="center";g.lineWidth=9;g.strokeStyle="#2a1d0e";g.fillStyle="#fbf3da";g.translate(250,800-(.7-gulp)*40);g.rotate(-.12);g.strokeText("どぼっ",0,0);g.fillText("どぼっ",0,0);g.restore()}
 }
 let sick=0;
+function wash(mode,fill,a){g.save();g.globalCompositeOperation=mode;g.globalAlpha=a;g.fillStyle=fill;g.fillRect(0,0,1280,1435);g.restore()}
+function effects(){
+ const over=spill>0;
+ grey=over?Math.min(1,grey+.025):0;
+ glow=state==="done"&&level>100&&level<=CAP?Math.min(1,glow+.02):0;
+ if(glow){
+  if(level>100.8){const r=g.createLinearGradient(0,0,1280,1435),h=t*50;for(let i=0;i<=4;i++)r.addColorStop(i/4,`hsl(${(h+i*80)%360},85%,55%)`);wash("color",r,.8*glow);wash("soft-light",r,glow)}
+  else{wash("color","#d99a1e",.65*glow);wash("soft-light","#ffd36a",glow)}
+ }
+ if(!over){sick=0;angry=0;c.style.transform="";return}
+ wash("saturation","#808080",grey);
+ if(level-CAP<=3){sick=Math.min(1,sick+.025);pale();return}
+ if(!angry){angry=t;scold=["こら！こぼしすぎ！","牛乳がもったいない！","誰が拭くと思ってるの！"][Math.random()*3|0]}
+ const k=Math.min(1,(t-angry)*3);
+ soft(736,388,84,104,"color","230,30,20",k);soft(736,388,80,100,"multiply","255,110,90",.8*k);
+ // frown and anger mark
+ line([694,356,730,374],"rgba(40,0,0,.9)",8);line([780,356,744,374],"rgba(40,0,0,.9)",8);
+ for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){g.beginPath();g.moveTo(852+dx*44,300+dy*11);g.quadraticCurveTo(852+dx*11,300+dy*11,852+dx*11,300+dy*44);g.strokeStyle="#e01808";g.lineWidth=12;g.lineCap="round";g.stroke()}
+ g.save();g.beginPath();g.roundRect(330,60,520,124,50);g.moveTo(640,180);g.lineTo(700,262);g.lineTo(708,180);g.fillStyle="#fffaf0";g.fill();
+ g.fillStyle="#a80f05";g.textAlign="center";g.font='bold 50px "Hiragino Mincho ProN","Yu Mincho",serif';g.fillText(scold,590,140,480);g.restore();
+ const shake=t-angry<.7&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+ c.style.transform=shake?`translateX(${Math.sin(t*60)*6}px)`:"";
+}
 function soft(x,y,rx,ry,mode,rgb,a){
  g.save();g.globalCompositeOperation=mode;g.translate(x,y);g.rotate(-.2);g.scale(rx,ry);
  const r=g.createRadialGradient(0,0,0,0,0,1);r.addColorStop(0,`rgba(${rgb},${a})`);r.addColorStop(.65,`rgba(${rgb},${a*.85})`);r.addColorStop(1,`rgba(${rgb},0)`);
@@ -146,7 +168,7 @@ function magnifier(){
 }
 function step(now){
  const dt=Math.min((now-(last||now))/1000,.05);last=now;t+=dt;
- if(state==="pour"&&held){flow=Math.min(1,flow+dt*.55);if(surge<=0&&flow>.25&&Math.random()<dt*.25)surge=.16+Math.random()*.1;const big=surge>0;surge-=dt;air.push({left:DELAY,r:big?2.6:flow,v:(5+13*flow+(big?20:0))*dt});if(big)gulp=.7}
+ if(state==="pour"&&held){flow=Math.min(1,flow+dt*.55);if(surge<=0&&flow>.25&&Math.random()<dt*.25)surge=.16+Math.random()*.1;const big=surge>0;surge-=dt;air.push({left:DELAY,r:big?2.6:flow,v:(5+13*flow+(big?14+Math.random()*16:0))*dt*(1+.45*Math.sin(t*7+ph1)*Math.sin(t*3.1+ph2))});if(big)gulp=.7}
  else flow=Math.max(0,flow-dt*5);
  for(const d of air){d.left-=dt;if(d.left<=0){level+=d.v;wave=1.6}}
  air=air.filter(d=>d.left>0);wave*=Math.pow(.15,dt);gulp-=dt;
@@ -155,17 +177,17 @@ function step(now){
  draw();requestAnimationFrame(step);
 }
 function start(){if(state!=="ready")return;state="pour";held=1;$("pour").textContent="離すとストップ"}
-function release(){if(state!=="pour")return;held=0;state="settle"}
+function release(){if(state!=="pour")return;held=0;state="settle";if(Math.random()<.65)air.push({left:DELAY+.15+Math.random()*.35,r:.35,v:.15+Math.random()*1.1})}
 function ranks(){try{return JSON.parse(localStorage.getItem("milkTop"))||[]}catch(e){return []}}
 let top10=ranks(),mine=null;
 function finish(){
  state="done";level=Math.round(level*100)/100;
- const over=level>CAP,rare=!over&&level>101.2,tension=!over&&level>100;
- let n=over?60-(level-CAP)*4:tension?100+(level-100)/1.5*50:100-(100-level)*2;
+ const over=level>CAP,rare=!over&&level>100.8,tension=!over&&level>100;
+ let n=over?60-(level-CAP)*4:tension?100+Math.min(level-100,1)*50:100-(100-level)*2;
  n=Math.max(0,Math.round(n*100)/100);
  const s=n.toFixed(2),fill=level.toFixed(2);
  $("score").textContent=s+"点";
- const title=over?"白き川、卓を渡る":rare?"時さえ息を止める一滴":tension?"白い月のふくらみ":level>=99.5?"静寂の水際":n>=90?"あとひと匙の祈り":"器はまだ夢の中";
+ const title=over?(level-CAP>3?"厨房に雷、落ちる":"白き川、卓を渡る"):rare?"時さえ息を止める一滴":tension?"白い月のふくらみ":level>=99.5?"静寂の水際":n>=90?"あとひと匙の祈り":"器はまだ夢の中";
  $("msg").textContent=`${title}（${fill}%）`;
  mine={s:n,f:fill};top10=top10.concat(mine).sort((a,b)=>b.s-a.s).slice(0,10);
  try{localStorage.setItem("milkTop",JSON.stringify(top10))}catch(e){}
