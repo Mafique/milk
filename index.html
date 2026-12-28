@@ -24,7 +24,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff}
 </style>
 <main>
 <h1>ギリギリ牛乳</h1>
-<p>長押しで注ぎ、指を離したら終了。<br>ふちぴったりで100点。<br>盛り上がる表面張力は100点超え！離したあとも少し垂れます。</p>
+<p>長押しで注ぎ、指を離したら終了。<br>ふちぴったりで100点。<br>盛り上がる表面張力は100点超え！離したあとも少し垂れます。<br>ときどき、水差しは気まぐれ。</p>
 <canvas id="c" width="960" height="1076" aria-label="牛乳を注ぐ女性と器"></canvas>
 <button id="pour">長押しで注ぐ</button>
 <div id="result" hidden aria-live="polite">
@@ -42,7 +42,8 @@ const $=id=>document.getElementById(id),c=$("c"),g=c.getContext("2d");
 g.scale(.75,.75);
 let level,flow,state,air,held,t,wave,spill,last;
 const DELAY=.38,CAP=101.5;
-function reset(){clearTimeout(timer);shot=null;level=8+Math.random()*30;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
+let surge=0,gulp=0;
+function reset(){surge=0;gulp=0;clearTimeout(timer);shot=null;level=4+Math.random()*18;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
  $("result").hidden=true;$("pour").hidden=false}
 function line(pts,col,w){g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.strokeStyle=col;g.lineWidth=w;g.lineCap=g.lineJoin="round";g.stroke()}
 function oval(x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fillStyle=fill;g.fill()}
@@ -61,6 +62,7 @@ function draw(){
  sick=spill>0?Math.min(1,sick+.025):0;
  if(sick)pale();
  magnifier();
+ if(gulp>0){g.save();g.globalAlpha=Math.min(1,gulp*2);g.font='bold 76px "Hiragino Mincho ProN","Yu Mincho",serif';g.textAlign="center";g.lineWidth=9;g.strokeStyle="#2a1d0e";g.fillStyle="#fbf3da";g.translate(250,800-(.7-gulp)*40);g.rotate(-.12);g.strokeText("どぼっ",0,0);g.fillText("どぼっ",0,0);g.restore()}
 }
 let sick=0;
 function soft(x,y,rx,ry,mode,rgb,a){
@@ -95,44 +97,50 @@ const clay=layer(x=>{x.fillStyle="#6e2f19";x.fillRect(0,0,400,400);
  dabs(x,900,["#3a160b","#8d3f22","#a9542c","#4f2010","#c47a48"],0,0,400,400,6,12,.6);
  dabs(x,160,["#f2c99a","#ffe9c4"],0,0,400,400,2,3,.7)});
 function magnifier(){
- const R=170,cx=1070,cy=250;
- const rim=cy-72,floor=cy+R;
- const top=level>85?rim+(100-level)*7.5:rim+112+(85-level)*1.9;
- const L=cx-118,Rr=cx+118;
+ const R=196,cx=1060,cy=232,rim=cy-76;
+ // height of the milk surface; the upper part is stretched so the brim is easy to judge
+ const yOf=v=>v<=50?rim+216-v/50*76:v<=80?rim+140-(v-50)/30*60:rim+80-(v-80)*4;
+ const top=yOf(Math.min(level,100));
+ // the wide earthenware bowl of the painting, cut in half
+ const inner=()=>{g.beginPath();g.moveTo(cx-132,rim);g.bezierCurveTo(cx-140,rim+62,cx-134,rim+108,cx-112,rim+150);g.bezierCurveTo(cx-96,rim+196,cx-76,rim+216,cx-52,rim+216);
+  g.lineTo(cx+52,rim+216);g.bezierCurveTo(cx+76,rim+216,cx+96,rim+196,cx+112,rim+150);g.bezierCurveTo(cx+134,rim+108,cx+140,rim+62,cx+132,rim)};
+ const outer=()=>{g.beginPath();g.moveTo(cx-152,rim-4);g.bezierCurveTo(cx-170,rim+66,cx-164,rim+114,cx-134,rim+166);g.bezierCurveTo(cx-116,rim+214,cx-92,rim+240,cx-64,rim+240);
+  g.lineTo(cx+64,rim+240);g.bezierCurveTo(cx+92,rim+240,cx+116,rim+214,cx+134,rim+166);g.bezierCurveTo(cx+164,rim+114,cx+170,rim+66,cx+152,rim-4);g.closePath()};
  g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();
  g.drawImage(back,cx-R,cy-R,R*2,R*2);
- // milk
- g.save();g.beginPath();g.moveTo(L,floor);
- for(let x=L;x<=Rr;x+=8){const u=(x-cx)/118,dome=level>100?Math.min(level-100,1.5)*13*(1-u*u):0;
-  g.lineTo(x,Math.max(top,rim-dome)+(top<rim?0:Math.sin(x/30+t*14)*wave*3))}
- g.lineTo(Rr,floor);g.closePath();g.clip();
- g.drawImage(milk,cx-R,Math.min(top,rim)-24,R*2,R*2.4);
+ // lug handles
+ for(const d of [-1,1]){line([cx+d*150,rim+12,cx+d*180,rim+4,cx+d*182,rim+34,cx+d*156,rim+48],"#5c2613",17);line([cx+d*154,rim+10,cx+d*176,rim+5],"#b8673c",5)}
+ g.save();outer();g.clip();g.drawImage(clay,cx-200,rim-30,400,300);
+ const sh=g.createLinearGradient(cx-160,0,cx+160,0);sh.addColorStop(0,"rgba(255,215,165,.25)");sh.addColorStop(.5,"rgba(0,0,0,0)");sh.addColorStop(1,"rgba(20,5,0,.65)");g.fillStyle=sh;g.fillRect(cx-180,rim-10,360,260);g.restore();
+ inner();g.closePath();g.fillStyle="#2a1109";g.fill();
+ g.save();inner();g.closePath();g.clip();
+ g.beginPath();g.moveTo(cx-160,cy+R);
+ for(let x=cx-160;x<=cx+160;x+=8)g.lineTo(x,top+Math.sin(x/30+t*14)*wave*3);
+ g.lineTo(cx+160,cy+R);g.closePath();g.clip();
+ g.drawImage(milk,cx-R,top-24,R*2,R*2);
  g.restore();
- // flowing stream
- if(flow>0)line([cx-6,cy-R,cx,Math.min(top,floor)],"#f4eed8",4+flow*12);
- // bowl walls in clay
- for(const [x0,d] of [[L-52,1],[Rr,-1]]){
-  g.save();g.beginPath();g.roundRect(x0,rim-6,52,R*2,[24,24,0,0]);g.clip();
-  g.drawImage(clay,x0-(d>0?40:200),rim-20,300,300);
-  const sh=g.createLinearGradient(x0,0,x0+52,0);sh.addColorStop(0,"rgba(255,220,170,.25)");sh.addColorStop(1,"rgba(20,5,0,.6)");g.fillStyle=sh;g.fillRect(x0,rim-6,52,R*2);g.restore();
-  oval(x0+18,rim+8,10,4,"rgba(255,236,200,.8)");
- }
- if(spill>0){g.save();g.lineCap="round";line([L,rim-10,L-30,rim-6,L-38,rim+40+spill*90],"#eee6cb",16);line([Rr,rim-10,Rr+30,rim-6,Rr+36,rim+20+spill*70],"#d8d2ba",13);g.restore()}
- g.setLineDash([9,9]);line([L+6,rim,Rr-6,rim],"rgba(232,196,106,.9)",2.5);g.setLineDash([]);
- const v=g.createRadialGradient(cx-40,cy-50,40,cx,cy,R);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(15,8,0,.6)");g.fillStyle=v;g.fillRect(cx-R,cy-R,R*2,R*2);
- // craquelure
- seed=7;for(let i=0;i<150;i++){let x=cx-R+rnd()*R*2,y=cy-R+rnd()*R*2;const p=[x,y];for(let k=0;k<3;k++){x+=(rnd()-.5)*26;y+=(rnd()-.5)*26;p.push(x,y)}line(p,i%3?"rgba(35,22,10,.28)":"rgba(255,245,215,.18)",1)}
- if(state==="done"&&level>100&&level<=CAP){for(let i=0;i<(level>101.2?14:5);i++){const x=cx-100+(i*73)%200,y=rim-48+(i*41)%70,k=Math.max(0,Math.sin(t*5+i*2))*13;line([x-k,y,x+k,y],"#ffe28a",3);line([x,y-k,x,y+k],"#ffe28a",3)}}
+ if(level>100){const h=Math.min(level-100,1.5)*15;g.save();g.beginPath();g.moveTo(cx-132,rim+1);g.bezierCurveTo(cx-100,rim-h*1.3,cx+100,rim-h*1.3,cx+132,rim+1);g.closePath();g.clip();g.drawImage(milk,cx-R,rim-60,R*2,R);g.restore()}
+ // rolled rim
+ for(const d of [-1,1]){oval(cx+d*143,rim,15,10,"#8d3f22");oval(cx+d*140,rim-3,7,3,"#f0c696")}
+ // faint 50% and 80% marks
+ g.save();g.font='26px "Hiragino Mincho ProN","Yu Mincho",serif';g.textAlign="left";
+ for(const v of [50,80]){const y=yOf(v);line([cx-112,y,cx+112,y],"rgba(100,66,34,.5)",3);line([cx-112,y+3,cx+112,y+3],"rgba(255,236,190,.35)",2);g.lineWidth=4;g.strokeStyle="rgba(60,35,15,.55)";g.strokeText(v+"%",cx-104,y-7);g.fillStyle="rgba(255,240,205,.85)";g.fillText(v+"%",cx-104,y-7)}
  g.restore();
- // gilt frame
+ if(flow>0)line([cx,cy-R,cx+3,Math.min(top,rim+216)],"#f4eed8",4+flow*9+(gulp>.45?14:0));
+ g.setLineDash([9,9]);line([cx-126,rim,cx+126,rim],"rgba(232,196,106,.9)",2.5);g.setLineDash([]);
+ if(spill>0){line([cx-132,rim-8,cx-154,rim-4,cx-166,rim+56,cx-160,rim+60+spill*120],"#eee6cb",14);line([cx+132,rim-8,cx+154,rim-4,cx+165,rim+50,cx+160,rim+50+spill*90],"#d8d2ba",12)}
+ const v=g.createRadialGradient(cx-40,cy-50,60,cx,cy,R);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(15,8,0,.55)");g.fillStyle=v;g.fillRect(cx-R,cy-R,R*2,R*2);
+ seed=7;for(let i=0;i<160;i++){let x=cx-R+rnd()*R*2,y=cy-R+rnd()*R*2;const p=[x,y];for(let k=0;k<3;k++){x+=(rnd()-.5)*26;y+=(rnd()-.5)*26;p.push(x,y)}line(p,i%3?"rgba(35,22,10,.25)":"rgba(255,245,215,.16)",1)}
+ if(state==="done"&&level>100&&level<=CAP){for(let i=0;i<(level>101.2?14:5);i++){const x=cx-100+(i*73)%200,y=rim-70+(i*41)%90,k=Math.max(0,Math.sin(t*5+i*2))*14;line([x-k,y,x+k,y],"#ffe28a",3);line([x,y-k,x,y+k],"#ffe28a",3)}}
+ g.restore();
  for(const [r,col,w] of [[R+7,"#3b2a12",20],[R+7,"#a8823a",13],[R+10,"#e3c577",3],[R+1,"#6e521f",3]]){g.beginPath();g.arc(cx,cy,r,0,7);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
 }
 function step(now){
  const dt=Math.min((now-(last||now))/1000,.05);last=now;t+=dt;
- if(state==="pour"&&held){flow=Math.min(1,flow+dt*.9);air.push({left:DELAY,r:flow,v:(9+27*flow)*dt})}
+ if(state==="pour"&&held){flow=Math.min(1,flow+dt*.55);if(surge<=0&&flow>.25&&Math.random()<dt*.25)surge=.16+Math.random()*.1;const big=surge>0;surge-=dt;air.push({left:DELAY,r:big?2.6:flow,v:(5+13*flow+(big?20:0))*dt});if(big)gulp=.7}
  else flow=Math.max(0,flow-dt*5);
  for(const d of air){d.left-=dt;if(d.left<=0){level+=d.v;wave=1.6}}
- air=air.filter(d=>d.left>0);wave*=Math.pow(.15,dt);
+ air=air.filter(d=>d.left>0);wave*=Math.pow(.15,dt);gulp-=dt;
  if(level>=CAP+.005){spill=Math.min(1,(level-CAP)/12);if(state==="pour")release()}
  if(state==="settle"&&!air.length&&wave<.2)finish();
  draw();requestAnimationFrame(step);
@@ -148,11 +156,12 @@ function finish(){
  n=Math.max(0,Math.round(n*100)/100);
  const s=n.toFixed(2),fill=level.toFixed(2);
  $("score").textContent=s+"点";
- $("msg").textContent=over?`あふれました（${fill}%）`:rare?`激レア！ 奇跡の一滴（${fill}%）`:tension?`レア！ 表面張力（${fill}%）`:level>=99.5?`完璧なギリギリ（${fill}%）`:n>=90?`お見事。あと少し（${fill}%）`:`少なめです（${fill}%）`;
+ const title=over?"白き川、卓を渡る":rare?"時さえ息を止める一滴":tension?"白い月のふくらみ":level>=99.5?"静寂の水際":n>=90?"あとひと匙の祈り":"器はまだ夢の中";
+ $("msg").textContent=`${title}（${fill}%）`;
  mine={s:n,f:fill};top10=top10.concat(mine).sort((a,b)=>b.s-a.s).slice(0,10);
  try{localStorage.setItem("milkTop",JSON.stringify(top10))}catch(e){}
  const url=GAME_URL||(location.protocol.startsWith("http")?location.href.split("#")[0]:"");
- const text=`${rare?"【激レア・奇跡の一滴】":tension?"【レア・表面張力】":""}ギリギリ牛乳で${s}点（注いだ量 ${fill}%${over?"・あふれた":""}）\nあなたはふちまで注げる？\n#ギリギリ牛乳`;
+ const text=`${rare||tension?"〈"+title+"〉\n":""}ギリギリ牛乳で${s}点（注いだ量 ${fill}%${over?"・"+title:""}）\nあなたはふちまで注げる？\n#ギリギリ牛乳`;
  $("share").href="https://x.com/intent/post?text="+encodeURIComponent(text)+(url?"&url="+encodeURIComponent(url):"");
  shot=null;shotText=text+(url?"\n"+url:"");$("share").textContent="Xに投稿して挑戦状を送る";
  $("hint").hidden=true;$("hint").textContent="共有の画面で「X」を選んでください";
