@@ -30,6 +30,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff}
 <div id="result" hidden aria-live="polite">
 <div id="score"></div><p id="msg"></p>
 <a class="btn" id="share" target="_blank" rel="noopener">Xに投稿して挑戦状を送る</a>
+<p id="hint" hidden></p>
 <button class="sec" id="again">もう一度</button>
 </div>
 <table id="rank" hidden><caption>この端末のベスト10</caption><tbody id="rows"></tbody></table>
@@ -41,7 +42,7 @@ const $=id=>document.getElementById(id),c=$("c"),g=c.getContext("2d");
 g.scale(.75,.75);
 let level,flow,state,air,held,t,wave,spill,last;
 const DELAY=.38,CAP=101.5;
-function reset(){level=8+Math.random()*30;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
+function reset(){clearTimeout(timer);shot=null;level=8+Math.random()*30;flow=0;state="ready";air=[];held=0;t=0;wave=0;spill=0;
  $("result").hidden=true;$("pour").hidden=false}
 function line(pts,col,w){g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.strokeStyle=col;g.lineWidth=w;g.lineCap=g.lineJoin="round";g.stroke()}
 function oval(x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fillStyle=fill;g.fill()}
@@ -153,8 +154,25 @@ function finish(){
  const url=GAME_URL||(location.protocol.startsWith("http")?location.href.split("#")[0]:"");
  const text=`${rare?"【激レア・奇跡の一滴】":tension?"【レア・表面張力】":""}ギリギリ牛乳で${s}点（注いだ量 ${fill}%${over?"・あふれた":""}）\nあなたはふちまで注げる？\n#ギリギリ牛乳`;
  $("share").href="https://x.com/intent/post?text="+encodeURIComponent(text)+(url?"&url="+encodeURIComponent(url):"");
+ shot=null;shotText=text+(url?"\n"+url:"");$("share").textContent="Xに投稿して挑戦状を送る";
+ $("hint").hidden=true;$("hint").textContent="共有の画面で「X」を選んでください";
+ timer=setTimeout(makeShot,1000,s+"点",$("msg").textContent);
  showBest();$("pour").hidden=true;$("result").hidden=false;
 }
+let shot=null,shotText="",timer=0;
+// result picture: the painting as it looks now, with the score underneath
+function makeShot(score,msg){
+ const o=document.createElement("canvas");o.width=960;o.height=1276;const x=o.getContext("2d");
+ x.fillStyle="#1d1a15";x.fillRect(0,0,960,1276);x.drawImage(c,0,0);x.textAlign="center";
+ x.fillStyle="#d9b24c";x.font='bold 96px "Hiragino Mincho ProN","Yu Mincho",serif';x.fillText(score,480,1170);
+ x.fillStyle="#efe6d2";x.font='40px "Hiragino Mincho ProN","Yu Mincho",serif';x.fillText("ギリギリ牛乳｜"+msg,480,1240,920);
+ o.toBlob(b=>{if(!b||state!=="done")return;const f=new File([b],"milk.png",{type:"image/png"});
+  if(!/claude/.test(location.hostname)&&matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]})){shot=f;$("share").textContent="画像つきでXに投稿";$("hint").hidden=false}},"image/png");
+}
+$("share").addEventListener("click",e=>{
+ if(!shot)return;e.preventDefault();
+ navigator.share({files:[shot],text:shotText}).catch(err=>{if(err.name!=="AbortError"){shot=null;$("hint").textContent="画像を付けられませんでした。もう一度押すと文章だけで投稿します。"}});
+});
 function showBest(){
  $("rank").hidden=!top10.length;
  $("rows").innerHTML=top10.map((r,i)=>`<tr${r===mine?' class="me"':""}><td>${i+1}位</td><td>${(+r.s).toFixed(2)}点</td><td>${(+r.f).toFixed(2)}%</td></tr>`).join("");
